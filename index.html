@@ -1,0 +1,89 @@
+<!doctype html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#172b4d">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="LinguaCards">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icon.png">
+<title>LinguaCards</title>
+<style>
+:root{--navy:#172b4d;--blue:#315b96;--bg:#f3f6fb;--card:#fff;--muted:#718096;--line:#e4eaf2;--green:#17845b;--red:#b54747}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;color:#182538;padding-bottom:calc(82px + env(safe-area-inset-bottom))}
+header{background:var(--navy);color:white;padding:18px 18px 20px;padding-top:calc(18px + env(safe-area-inset-top));border-radius:0 0 24px 24px}
+.top{display:flex;justify-content:space-between;align-items:center}.brand{font-size:23px;font-weight:800;letter-spacing:-.5px}.sub{font-size:12px;color:#cbd6e6;margin-top:3px}
+main{max-width:680px;margin:auto;padding:16px}.stats{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:17px}.stat{background:#ffffff17;border:1px solid #ffffff24;border-radius:14px;padding:12px}.stat b{display:block;font-size:23px}.stat span{font-size:12px;color:#d6e0ee}
+nav{position:fixed;bottom:0;left:0;right:0;background:#fff;border-top:1px solid var(--line);display:flex;justify-content:space-around;padding:9px 5px calc(9px + env(safe-area-inset-bottom));z-index:5}
+nav button{border:0;background:none;color:var(--muted);font-size:11px;padding:5px;display:flex;flex-direction:column;align-items:center;gap:4px}nav button strong{font-size:19px}nav button.active{color:var(--blue);font-weight:700}
+.panel{background:var(--card);border:1px solid var(--line);border-radius:18px;padding:16px;margin-bottom:13px;box-shadow:0 3px 12px #243b5308}
+h2{font-size:18px;margin:4px 0 13px}h3{font-size:15px;margin:0 0 8px}.muted{color:var(--muted);font-size:13px}.row{display:flex;gap:9px;align-items:center}.between{justify-content:space-between}.pill{font-size:11px;background:#edf3fb;color:var(--blue);padding:5px 9px;border-radius:20px;font-weight:700}
+button,.btn{border:0;border-radius:12px;padding:12px 14px;font-size:14px;font-weight:700;background:var(--blue);color:white;cursor:pointer}.secondary{background:#edf2f8;color:#29476f}.danger{background:#fff0f0;color:var(--red)}.success{background:#e7f6ef;color:var(--green)}.full{width:100%}
+input,select,textarea{width:100%;border:1px solid #dce4ee;border-radius:11px;padding:12px;font:inherit;background:white;color:#182538;margin:5px 0 11px}textarea{min-height:75px;resize:vertical}label{font-size:12px;font-weight:700;color:#53647a;display:block;margin-top:5px}
+.tabs{display:flex;gap:7px;margin-bottom:13px}.tabs button{flex:1;padding:10px 5px;font-size:12px}
+.flash{min-height:275px;display:flex;flex-direction:column;justify-content:center;align-items:center;text-align:center;padding:24px;background:linear-gradient(145deg,#fff,#f2f6fc);border:1px solid var(--line);border-radius:22px;margin:12px 0}.flash .word{font-size:30px;font-weight:800;color:var(--navy);margin:18px 0}.flash .answer{width:100%;text-align:left;border-top:1px solid var(--line);padding-top:14px;margin-top:10px}.flash p{margin:6px 0;line-height:1.45}.actions{display:grid;grid-template-columns:1fr 1fr;gap:8px}.actions button{padding:13px 6px}
+.item{padding:12px 0;border-bottom:1px solid var(--line)}.item:last-child{border:0}.empty{text-align:center;padding:30px 12px;color:var(--muted)}
+small{color:var(--muted)}.hidden{display:none!important}
+</style>
+</head>
+<body>
+<header>
+ <div class="top"><div><div class="brand">LinguaCards</div><div class="sub">Kişisel dil öğrenme defterin</div></div><span style="font-size:26px">🇩🇪 🇬🇧</span></div>
+ <div class="stats"><div class="stat"><b id="total">0</b><span>Toplam kart</span></div><div class="stat"><b id="due">0</b><span>Bugün tekrar</span></div></div>
+</header>
+<main id="app"></main>
+<nav>
+ <button data-page="home" class="active"><strong>⌂</strong>Çalış</button>
+ <button data-page="add"><strong>＋</strong>Kart ekle</button>
+ <button data-page="library"><strong>▤</strong>Koleksiyon</button>
+ <button data-page="notes"><strong>✎</strong>Gramer</button>
+ <button data-page="settings"><strong>⚙</strong>Ayarlar</button>
+</nav>
+<script>
+const DB='linguacards-db', STORE='cards', NOTES='notes';
+let db, page='home', current=null, revealed=false, filter='Almanca', category='Kelime';
+const $=s=>document.querySelector(s);
+const today=()=>new Date().toISOString().slice(0,10);
+function openDB(){return new Promise((res,rej)=>{let r=indexedDB.open(DB,1);r.onupgradeneeded=()=>{let d=r.result;if(!d.objectStoreNames.contains(STORE))d.createObjectStore(STORE,{keyPath:'id',autoIncrement:true});if(!d.objectStoreNames.contains(NOTES))d.createObjectStore(NOTES,{keyPath:'id',autoIncrement:true})};r.onsuccess=()=>{db=r.result;res()};r.onerror=()=>rej(r.error)})}
+function all(store=STORE){return new Promise((res,rej)=>{let r=db.transaction(store).objectStore(store).getAll();r.onsuccess=()=>res(r.result);r.onerror=()=>rej(r.error)})}
+function put(obj,store=STORE){return new Promise((res,rej)=>{let t=db.transaction(store,'readwrite'),r=t.objectStore(store).put(obj);r.onsuccess=()=>res(r.result);r.onerror=()=>rej(r.error)})}
+function del(id,store=STORE){return new Promise(res=>{let r=db.transaction(store,'readwrite').objectStore(store).delete(id);r.onsuccess=()=>res()})}
+async function stats(){let a=await all();$('#total').textContent=a.length;$('#due').textContent=a.filter(x=>!x.due||x.due<=today()).length}
+function shell(html){$('#app').innerHTML=html;document.querySelectorAll('nav button').forEach(b=>b.classList.toggle('active',b.dataset.page===page))}
+function go(p){page=p;render()}
+async function render(){await stats();if(page==='home')return home();if(page==='add')return addForm();if(page==='library')return library();if(page==='notes')return notes();if(page==='settings')return settings()}
+async function home(){
+ let allCards=(await all()).sort((x,y)=>(x.due||'').localeCompare(y.due||''));
+ let dueCards=allCards.filter(x=>!x.due||x.due<=today());
+ // Due cards come first; when none are due, previously studied cards remain available.
+ let a=dueCards.length?dueCards:allCards;
+ shell(`<div class="panel"><div class="row between"><div><h2>Bugünkü tekrarın</h2><div class="muted">Kartların tekrar sonrası da koleksiyonunda kalır. Tekrar zamanı gelenler önce gösterilir.</div></div><span class="pill">${a.length} kart</span></div></div>
+ <div class="tabs"><button class="${filter==='Almanca'?'':'secondary'}" onclick="setFilter('Almanca')">🇩🇪 Almanca</button><button class="${filter==='İngilizce'?'':'secondary'}" onclick="setFilter('İngilizce')">🇬🇧 İngilizce</button><button class="secondary" onclick="filter='Hepsi';home()">Hepsi</button></div>
+ <div id="study"></div>`);
+ let list=filter==='Hepsi'?a:a.filter(x=>x.language===filter);let c=list[0];
+ if(!c){$('#study').innerHTML=`<div class="panel empty"><div style="font-size:34px">🎉</div><h3>Henüz kartın yok</h3><p>Yeni kart ekleyerek çalışmaya başlayabilirsin.</p><button onclick="go('add')">İlk kartını ekle</button></div>`;return}
+ current=c;revealed=false;showCard();
+}
+function setFilter(v){filter=v;home()}
+function flipCard(){revealed=!revealed;showCard()}
+function showCard(){let c=current;$('#study').innerHTML=`<div class="flash" role="button" tabindex="0" aria-label="Kartı çevir" onclick="flipCard()" onkeydown="if(event.key===&quot;Enter&quot;||event.key===&quot; &quot;){event.preventDefault();flipCard()}"><span class="pill">${c.language} · ${c.category}</span><div class="word">${esc(c.word)}</div>${c.image?`<img src="${c.image}" alt="Kart görseli" style="max-width:100%;max-height:180px;object-fit:contain;border-radius:12px">`:''}<div class="muted">${revealed?'Kartın arka yüzü':'Anlamı görmek için cevabı aç'}</div>${revealed?`<div class="answer"><p><b>Sözcük türü:</b> ${esc(c.wordType||'—')}</p><p><b>Artikel:</b> ${esc(c.article||'—')}　 <b>Çoğul:</b> ${esc(c.plural||'—')}</p><p>🇬🇧 <b>${esc(c.english||'—')}</b></p><p>🇹🇷 <b>${esc(c.turkish||'—')}</b></p><hr style="border:0;border-top:1px solid #e4eaf2"><p><b>Örnek:</b> ${esc(c.example||'—')}</p><p>🇬🇧 ${esc(c.exampleEn||'')}</p><p>🇹🇷 ${esc(c.exampleTr||'')}</p><p class="muted">${c.note?esc(c.note):''}</p></div>`:''}</div>${!revealed?`<button class="full" onclick="revealed=true;showCard()">Cevabı göster</button>`:`<div class="actions"><button class="danger" onclick="rate(0)">Tekrar et</button><button style="background:#b7791f" onclick="rate(1)">Zorlandım</button><button class="success" onclick="rate(2)">Biliyorum</button><button style="background:#315b96" onclick="rate(3)">Çok kolay</button></div>`}`}
+async function rate(q){let c=current,days=q===0?0:q===1?1:q===2?3:7;c.reps=(c.reps||0)+1;c.due=new Date(Date.now()+days*86400000).toISOString().slice(0,10);c.interval=days;await put(c);home()}
+function addForm(){shell(`<div class="panel"><h2>Yeni kart oluştur</h2><label>Dil</label><select id="language" onchange="toggleFields()"><option>Almanca</option><option>İngilizce</option></select><label>Kart türü</label><select id="kind" onchange="toggleFields()"><option>Kelime</option><option>Deyim</option></select><label>Kelime / ifade</label><input id="word" placeholder="Örn. die Entscheidung"><label>Sözcük türü</label><select id="wordType"><option value="">Seçiniz</option><option>İsim</option><option>Fiil</option><option>Sıfat</option><option>Zarf</option><option>Zamir</option><option>Edat</option><option>Bağlaç</option><option>Ünlem</option><option>Deyim / kalıp ifade</option><option>Diğer</option></select><label>Görsel (isteğe bağlı)</label><input id="image" type="file" accept="image/*"><div class="muted">İstersen kartına fotoğraf ekleyebilirsin. Görsel cihazında saklanır.</div><div id="deFields"><label>Artikel</label><select id="article"><option value="">Seçiniz</option><option>der</option><option>die</option><option>das</option><option>Fiil</option><option>Sıfat</option><option>Zarf</option></select><label>Çoğul</label><input id="plural" placeholder="Örn. die Entscheidungen"></div><label>İngilizce anlamı</label><input id="english" placeholder="decision"><label>Türkçe anlamı</label><input id="turkish" placeholder="karar"><label>Örnek cümle</label><textarea id="example" placeholder="Ich muss eine Entscheidung treffen."></textarea><label>Örnek cümlenin İngilizcesi</label><textarea id="exampleEn"></textarea><label>Örnek cümlenin Türkçesi</label><textarea id="exampleTr"></textarea><label>Ek not (isteğe bağlı)</label><textarea id="note" placeholder="Kelime ailesi, kullanım notu..."></textarea><button class="full" onclick="saveCard()">Kartı kaydet</button></div>`)}
+function toggleFields(){let show=$('#kind').value==='Kelime'&&$('#language').value==='Almanca';$('#deFields').classList.toggle('hidden',!show)}
+async function saveCard(){let v=id=>$('#'+id).value.trim();if(!v('word'))return alert('Kelime veya ifade alanını doldur.');let image='';let file=$('#image').files[0];if(file){if(!file.type.startsWith('image/'))return alert('Lütfen bir görsel dosyası seç.');image=await resizeImage(file)}await put({language:v('language'),category:v('kind'),word:v('word'),wordType:v('wordType'),image,article:v('article'),plural:v('plural'),english:v('english'),turkish:v('turkish'),example:v('example'),exampleEn:v('exampleEn'),exampleTr:v('exampleTr'),note:v('note'),due:today(),reps:0});alert('Kart kaydedildi.');go('library')}
+function resizeImage(file){return new Promise((resolve,reject)=>{let reader=new FileReader();reader.onerror=reject;reader.onload=()=>{let img=new Image();img.onerror=reject;img.onload=()=>{let scale=Math.min(1,1000/Math.max(img.width,img.height)),canvas=document.createElement('canvas');canvas.width=Math.round(img.width*scale);canvas.height=Math.round(img.height*scale);canvas.getContext('2d').drawImage(img,0,0,canvas.width,canvas.height);resolve(canvas.toDataURL('image/jpeg',0.78))};img.src=reader.result};reader.readAsDataURL(file)})}
+async function library(){let a=await all();shell(`<div class="panel"><div class="row between"><h2>Kart koleksiyonun</h2><button onclick="go('add')">＋ Ekle</button></div><div class="tabs"><button class="secondary" onclick="filter='Hepsi';library()">Tümü (${a.length})</button><button class="secondary" onclick="filter='Almanca';library()">Almanca</button><button class="secondary" onclick="filter='İngilizce';library()">İngilizce</button></div><div id="items"></div></div>`);let list=filter==='Hepsi'?a:a.filter(x=>x.language===filter);$('#items').innerHTML=list.length?list.sort((x,y)=>x.word.localeCompare(y.word)).map(x=>`<div class="item"><div class="row between"><div>${x.image?`<img src="${x.image}" alt="" style="width:54px;height:54px;object-fit:cover;border-radius:9px;float:left;margin-right:10px">`:''}<b>${esc(x.word)}</b><div class="muted">${esc(x.language)} · ${esc(x.category)} · ${esc(x.wordType||'Tür belirtilmedi')} · ${esc(x.turkish||x.english||'')}</div></div><button class="danger" onclick="removeCard(${x.id})">Sil</button></div></div>`).join(''):'<div class="empty">Henüz kart yok. İlk kartını ekle!</div>'}
+async function removeCard(id){if(confirm('Bu kart silinsin mi?')){await del(id);library();stats()}}
+async function notes(){let a=await all(NOTES);shell(`<div class="panel"><h2>Gramer defterim</h2><label>Dil</label><select id="nlang"><option>Almanca</option><option>İngilizce</option></select><label>Konu başlığı</label><input id="ntitle" placeholder="Örn. Wechselpräpositionen"><label>Notların</label><textarea id="nbody" style="min-height:130px" placeholder="Kural, açıklama ve örneklerini yaz..."></textarea><button class="full" onclick="saveNote()">Notu kaydet</button></div><div class="panel"><h3>Kayıtlı notlar</h3><div id="notesList">${a.length?a.map(n=>`<div class="item"><b>${esc(n.title)}</b><div class="muted">${esc(n.language)}</div><p>${esc(n.body)}</p><button class="danger" onclick="removeNote(${n.id})">Sil</button></div>`).join(''):'<div class="empty">Henüz gramer notu yok.</div>'}</div></div>`)}
+async function saveNote(){let title=$('#ntitle').value.trim(),body=$('#nbody').value.trim();if(!title||!body)return alert('Başlık ve not alanını doldur.');await put({title,body,language:$('#nlang').value},NOTES);notes()}
+async function removeNote(id){await del(id,NOTES);notes()}
+async function settings(){shell(`<div class="panel"><h2>Verilerin ve yedekleme</h2><p class="muted">Kartların bu iPhone'daki tarayıcı hafızasında saklanır. Düzenli yedek almanı öneririz.</p><button class="full" onclick="backup()">Yedeği indir (JSON)</button><div style="height:10px"></div><label>Yedek dosyasından geri yükle</label><input type="file" id="restoreFile" accept=".json,application/json"><button class="full secondary" onclick="restore()">Yedeği geri yükle</button></div><div class="panel"><h3>Uygulama hakkında</h3><p class="muted">LinguaCards kişisel ve çevrimdışı kullanım için hazırlanmıştır. Veriler cihazında kalır; uygulama hesabı veya sunucu kullanmaz.</p><p class="muted">Not: Safari web sitesi verilerini temizlersen kartlar silinebilir. Yedek almayı unutma.</p></div>`)}
+async function backup(){let data={cards:await all(),notes:await all(NOTES),created:new Date().toISOString()};let blob=new Blob([JSON.stringify(data,null,2)],{type:'application/json'}),url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download='linguacards-yedek.json';a.click();URL.revokeObjectURL(url)}
+async function restore(){let f=$('#restoreFile').files[0];if(!f)return alert('Önce yedek dosyasını seç.');let d=JSON.parse(await f.text());for(let x of (d.cards||[])){delete x.id;await put(x)}for(let x of (d.notes||[])){delete x.id;await put(x,NOTES)}alert('Yedek geri yüklendi.');render()}
+function esc(s){return String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
+document.querySelectorAll('nav button').forEach(b=>b.onclick=()=>go(b.dataset.page));
+openDB().then(()=>{render();if('serviceWorker'in navigator)navigator.serviceWorker.register('./sw.js').catch(()=>{})});
+</script>
+</body></html>
